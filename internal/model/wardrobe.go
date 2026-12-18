@@ -57,12 +57,15 @@ type Outfit struct {
 
 // Manifest is the machine-readable export manifest consumed by mapshot or external pipelines.
 type Manifest struct {
-	Version    string        `json:"version"`
-	Preset     string        `json:"preset"`
-	ImagePath  string        `json:"image_path"`
-	Format     string        `json:"format"`
-	Size       int           `json:"size"`
-	Outfit     Outfit        `json:"outfit"`
-	Items      map[Slot]Item `json:"items"`
-	ExportedAt time.Time     `json:"exported_at"`
+	Version        string        `json:"version"`
+	Preset         string        `json:"preset"`
+	ImagePath      string        `json:"image_path"`
+	Format         string        `json:"format"`
+	Size           int           `json:"size"`
+	AvatarSource   string        `json:"avatar_source,omitempty"`
+	AvatarCacheKey string        `json:"avatar_cache_key,omitempty"`
+	RefImage       string        `json:"ref_image,omitempty"`
+	Outfit         Outfit        `json:"outfit"`
+	Items          map[Slot]Item `json:"items"`
+	ExportedAt     time.Time     `json:"exported_at"`
 }

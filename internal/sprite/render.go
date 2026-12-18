@@ -25,6 +25,162 @@ func RenderPNG(w io.Writer, items map[model.Slot]model.Item, size int) error {
 	return png.Encode(w, img)
 }
 
+// RenderCachedAvatarPNG loads a cached 3D avatar image from srcPath, scales it smoothly
+// into a square size x size PNG while strictly preserving aspect ratio (never squashing),
+// and writes PNG bytes to w. When size <= 0, the original image dimensions are preserved.
+func RenderCachedAvatarPNG(w io.Writer, srcPath string, size int) error {
+	fh, err := os.Open(srcPath)
+	if err != nil {
+		return fmt.Errorf("open cached avatar %s: %w", srcPath, err)
+	}
+	defer fh.Close()
+
+	src, _, err := image.Decode(fh)
+	if err != nil {
+		return fmt.Errorf("decode cached avatar %s: %w", srcPath, err)
+	}
+	if size <= 0 || (src.Bounds().Dx() == size && src.Bounds().Dy() == size) {
+		return png.Encode(w, src)
+	}
+	resized := ResizeContainSquare(src, size)
+	return png.Encode(w, resized)
+}
+
+// ResizeContainSquare scales src smoothly into a size x size RGBA canvas while preserving
+// exact aspect ratio (letterboxing with edge-matched/transparent margin if non-square).
+func ResizeContainSquare(src image.Image, size int) *image.RGBA {
+	if size <= 0 {
+		size = 256
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, size, size))
+	sb := src.Bounds()
+	sw, sh := sb.Dx(), sb.Dy()
+	if sw <= 0 || sh <= 0 {
+		return dst
+	}
+
+	scale := math.Min(float64(size)/float64(sw), float64(size)/float64(sh))
+	tw := int(math.Round(float64(sw) * scale))
+	th := int(math.Round(float64(sh) * scale))
+	if tw < 1 {
+		tw = 1
+	}
+	if th < 1 {
+		th = 1
+	}
+	offX := (size - tw) / 2
+	offY := (size - th) / 2
+
+	for y := 0; y < th; y++ {
+		sy0 := float64(y) * float64(sh) / float64(th)
+		sy1 := float64(y+1) * float64(sh) / float64(th)
+		for x := 0; x < tw; x++ {
+			sx0 := float64(x) * float64(sw) / float64(tw)
+			sx1 := float64(x+1) * float64(sw) / float64(tw)
+			dst.SetRGBA(offX+x, offY+y, sampleAreaOrBilinear(src, sb, sx0, sy0, sx1, sy1))
+		}
+	}
+	return dst
+}
+
+func sampleAreaOrBilinear(src image.Image, sb image.Rectangle, x0, y0, x1, y1 float64) color.RGBA {
+	// Downscaling: area average across covered source pixels for crisp anti-aliased detail.
+	if (x1-x0) > 1.0 || (y1-y0) > 1.0 {
+		ix0 := int(math.Floor(x0))
+		iy0 := int(math.Floor(y0))
+		ix1 := int(math.Ceil(x1))
+		iy1 := int(math.Ceil(y1))
+		if ix0 < 0 {
+			ix0 = 0
+		}
+		if iy0 < 0 {
+			iy0 = 0
+		}
+		if ix1 > sb.Dx() {
+			ix1 = sb.Dx()
+		}
+		if iy1 > sb.Dy() {
+			iy1 = sb.Dy()
+		}
+		var sumR, sumG, sumB, sumA, totalW float64
+		for py := iy0; py < iy1; py++ {
+			wy := math.Min(float64(py+1), y1) - math.Max(float64(py), y0)
+			if wy <= 0 {
+				continue
+			}
+			for px := ix0; px < ix1; px++ {
+				wx := math.Min(float64(px+1), x1) - math.Max(float64(px), x0)
+				if wx <= 0 {
+					continue
+				}
+				w := wx * wy
+				r, g, b, a := src.At(sb.Min.X+px, sb.Min.Y+py).RGBA()
+				sumR += float64(r>>8) * w
+				sumG += float64(g>>8) * w
+				sumB += float64(b>>8) * w
+				sumA += float64(a>>8) * w
+				totalW += w
+			}
+		}
+		if totalW <= 0 {
+			return color.RGBA{}
+		}
+		return color.RGBA{
+			R: clampU8(sumR / totalW),
+			G: clampU8(sumG / totalW),
+			B: clampU8(sumB / totalW),
+			A: clampU8(sumA / totalW),
+		}
+	}
+
+	// Upscaling / 1:1: bilinear interpolation around center.
+	cx := (x0+x1)*0.5 - 0.5
+	cy := (y0+y1)*0.5 - 0.5
+	if cx < 0 {
+		cx = 0
+	}
+	if cy < 0 {
+		cy = 0
+	}
+	maxX := float64(sb.Dx() - 1)
+	maxY := float64(sb.Dy() - 1)
+	if cx > maxX {
+		cx = maxX
+	}
+	if cy > maxY {
+		cy = maxY
+	}
+	fx := int(math.Floor(cx))
+	fy := int(math.Floor(cy))
+	nx := fx + 1
+	ny := fy + 1
+	if nx >= sb.Dx() {
+		nx = sb.Dx() - 1
+	}
+	if ny >= sb.Dy() {
+		ny = sb.Dy() - 1
+	}
+	tx := cx - float64(fx)
+	ty := cy - float64(fy)
+
+	r00, g00, b00, a00 := src.At(sb.Min.X+fx, sb.Min.Y+fy).RGBA()
+	r10, g10, b10, a10 := src.At(sb.Min.X+nx, sb.Min.Y+fy).RGBA()
+	r01, g01, b01, a01 := src.At(sb.Min.X+fx, sb.Min.Y+ny).RGBA()
+	r11, g11, b11, a11 := src.At(sb.Min.X+nx, sb.Min.Y+ny).RGBA()
+
+	bilerp := func(c00, c10, c01, c11 uint32) uint8 {
+		top := lerp(float64(c00>>8), float64(c10>>8), tx)
+		bot := lerp(float64(c01>>8), float64(c11>>8), tx)
+		return clampU8(lerp(top, bot, ty))
+	}
+	return color.RGBA{
+		R: bilerp(r00, r10, r01, r11),
+		G: bilerp(g00, g10, g01, g11),
+		B: bilerp(b00, b10, b01, b11),
+		A: bilerp(a00, a10, a01, a11),
+	}
+}
+
 // ComposeImage builds a crisp, stylized, anti-aliased square avatar image (default 256x256).
 func ComposeImage(items map[model.Slot]model.Item, size int) (*image.RGBA, error) {
 	if size <= 0 {

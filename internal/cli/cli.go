@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/standard-librarian/wardrobe/internal/avatar"
 	"github.com/standard-librarian/wardrobe/internal/catalog"
 	"github.com/standard-librarian/wardrobe/internal/model"
 	"github.com/standard-librarian/wardrobe/internal/sprite"
@@ -42,10 +44,14 @@ func DefaultApp() *App {
 func (a *App) Run(args []string) int {
 	if len(args) == 0 {
 		if isTerminal(a.Stdin) && isTerminal(a.Stdout) {
-			return a.runTUI()
+			return a.runTUI(nil)
 		}
 		a.printUsage()
 		return 0
+	}
+
+	if strings.HasPrefix(args[0], "--ref") || args[0] == "-ref" {
+		return a.runTUI(args)
 	}
 
 	switch args[0] {
@@ -61,8 +67,10 @@ func (a *App) Run(args []string) int {
 		return a.runShow(args[1:])
 	case "export":
 		return a.runExport(args[1:])
+	case "avatar":
+		return a.runAvatar(args[1:])
 	case "tui", "pick", "studio":
-		return a.runTUI()
+		return a.runTUI(args[1:])
 	case "version", "--version", "-v":
 		return a.runVersion(args[1:])
 	case "help", "--help", "-h":
@@ -82,20 +90,22 @@ Usage:
   wardrobe [command] [flags]
 
 Commands:
-  tui       Launch the interactive Bubble Tea outfit studio (default in a TTY)
+  tui       Launch the interactive Bubble Tea outfit studio (default in a TTY; supports --ref)
+  avatar    Manage 3D reference avatar, outfit prompts, cache imports, and official Gemini API generation
   wear      Compose an outfit from flags and optionally save as a named preset
   list      List catalog items (--slot <slot>) or saved presets (--outfits)
   add       Add a custom clothing, accessory, or style item to the catalog
   show      Show items in an outfit preset (default: current)
-  export    Render and export an avatar PNG/SVG sprite or JSON manifest
+  export    Render and export an avatar PNG/SVG sprite or JSON manifest (uses cached 3D avatar if available)
   init      Initialize or reset starter catalog and presets in ~/.config/wardrobe
   version   Show version information
 
 Examples:
-  wardrobe                                          # Launch interactive TUI
-  wardrobe list --slot top                          # Browse tops
-  wardrobe wear --top hoodie-navy --accessory cap-black --save casual
-  wardrobe export casual                            # Prints ready PNG path for mapshot
+  wardrobe --ref avatar.png                         # Launch TUI with 3D reference avatar
+  wardrobe avatar set-ref /path/to/avatar.png
+  wardrobe avatar prompt casual                     # Subscription-safe prompt for Gemini / Antigravity
+  wardrobe avatar import casual --file gen.png      # Cache generated 3D avatar for casual preset
+  wardrobe export casual                            # Prints ready PNG path for mapshot (3D if cached)
   geotrack export | mapshot render --avatar $(wardrobe export casual) -o walk.png
 `)
 }
@@ -412,6 +422,10 @@ func (a *App) runExport(args []string) int {
 	outShort := fs.String("o", "", "Alias for --out")
 	format := fs.String("format", "png", "Export format: png, svg, manifest")
 	size := fs.Int("size", 256, "Sprite width/height in pixels")
+	refFlag := fs.String("ref", "", "Reference 3D avatar image path (overrides saved default)")
+	generate := fs.Bool("generate", false, "Generate 3D avatar via official Gemini API (GEMINI_API_KEY) if not cached")
+	noCache := fs.Bool("no-cache", false, "Bypass cached 3D avatar and force built-in 2D sprite renderer")
+	modelFlag := fs.String("model", "", "Official Gemini image model override when --generate is set")
 	asJSON := fs.Bool("json", false, "Emit full JSON manifest to stdout (still writes sprite image)")
 	if err := parseFlagsAnyOrder(fs, args); err != nil {
 		return 2
@@ -461,6 +475,60 @@ func (a *App) runExport(args []string) int {
 		return 1
 	}
 
+	avatarCfg, _ := avatar.LoadConfig(st.Paths.AvatarConfig)
+	refPath, err := avatar.ResolveRef(*refFlag, avatarCfg, false)
+	if err != nil {
+		fmt.Fprintf(a.Stderr, "wardrobe export: %v\n", err)
+		return 1
+	}
+
+	avatarSource := "sprite"
+	cacheKey := ""
+	cachedPNG := ""
+
+	if imgFormat == "png" && !*noCache {
+		style := avatar.EffectiveStyle(avatarCfg, "")
+		key, refHash, keyErr := avatar.CacheKey(refPath, resolved, style)
+		if keyErr == nil {
+			cacheKey = key
+			if pngPath, _, ok := avatar.Lookup(st.Paths.AvatarCacheDir, key); ok {
+				cachedPNG = pngPath
+				avatarSource = "cache"
+			} else if *generate {
+				modelName := avatar.EffectiveModel(avatarCfg, *modelFlag)
+				client, clientErr := avatar.NewGeminiClient("", modelName)
+				if clientErr != nil {
+					fmt.Fprintf(a.Stderr, "wardrobe export: %v\n", clientErr)
+					return 1
+				}
+				prompt := avatar.BuildPrompt(resolved, refPath, style)
+				ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+				imgBytes, genErr := client.Generate(ctx, prompt, refPath)
+				cancel()
+				if genErr != nil {
+					fmt.Fprintf(a.Stderr, "wardrobe export: %v\n", genErr)
+					return 1
+				}
+				savedPath, saveErr := avatar.SaveImageBytes(st.Paths.AvatarCacheDir, key, imgBytes, avatar.CacheEntry{
+					Preset:      outfit.Name,
+					RefImage:    refPath,
+					RefHash:     refHash,
+					Source:      "gemini-api",
+					Model:       modelName,
+					Style:       style,
+					OutfitSlots: outfit.Slots,
+					Prompt:      prompt,
+				})
+				if saveErr != nil {
+					fmt.Fprintf(a.Stderr, "wardrobe export: %v\n", saveErr)
+					return 1
+				}
+				cachedPNG = savedPath
+				avatarSource = "gemini-api"
+			}
+		}
+	}
+
 	fh, err := os.Create(imagePath)
 	if err != nil {
 		fmt.Fprintf(a.Stderr, "wardrobe export: create %s: %v\n", imagePath, err)
@@ -468,6 +536,8 @@ func (a *App) runExport(args []string) int {
 	}
 	if imgFormat == "svg" {
 		err = sprite.RenderSVG(fh, resolved, *size)
+	} else if cachedPNG != "" {
+		err = sprite.RenderCachedAvatarPNG(fh, cachedPNG, *size)
 	} else {
 		err = sprite.RenderPNG(fh, resolved, *size)
 	}
@@ -483,14 +553,17 @@ func (a *App) runExport(args []string) int {
 	}
 
 	manifest := model.Manifest{
-		Version:    "1",
-		Preset:     outfit.Name,
-		ImagePath:  absImagePath,
-		Format:     imgFormat,
-		Size:       *size,
-		Outfit:     *outfit,
-		Items:      resolved,
-		ExportedAt: time.Now().UTC(),
+		Version:        "1",
+		Preset:         outfit.Name,
+		ImagePath:      absImagePath,
+		Format:         imgFormat,
+		Size:           *size,
+		AvatarSource:   avatarSource,
+		AvatarCacheKey: cacheKey,
+		RefImage:       refPath,
+		Outfit:         *outfit,
+		Items:          resolved,
+		ExportedAt:     time.Now().UTC(),
 	}
 
 	// Write companion manifest file when exporting with --format manifest and -o
@@ -532,13 +605,29 @@ func (a *App) runExport(args []string) int {
 	return 0
 }
 
-func (a *App) runTUI() int {
+func (a *App) runTUI(args []string) int {
+	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
+	fs.SetOutput(a.Stderr)
+	refFlag := fs.String("ref", "", "Reference 3D avatar image path for this TUI session")
+	if err := parseFlagsAnyOrder(fs, args); err != nil {
+		return 2
+	}
+
 	st, err := catalog.Open()
 	if err != nil {
 		fmt.Fprintf(a.Stderr, "wardrobe tui: %v\n", err)
 		return 1
 	}
-	if err := tui.Run(st); err != nil {
+	var opts []tui.Option
+	if strings.TrimSpace(*refFlag) != "" {
+		resolved, err := avatar.ResolveRef(*refFlag, avatar.Config{}, true)
+		if err != nil {
+			fmt.Fprintf(a.Stderr, "wardrobe tui: %v\n", err)
+			return 1
+		}
+		opts = append(opts, tui.WithRef(resolved))
+	}
+	if err := tui.Run(st, opts...); err != nil {
 		fmt.Fprintf(a.Stderr, "wardrobe tui: %v\n", err)
 		return 1
 	}

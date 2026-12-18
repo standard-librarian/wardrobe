@@ -23,11 +23,13 @@ func Dir() (string, error) {
 
 // Paths groups the standard files and subdirectories under ~/.config/wardrobe.
 type Paths struct {
-	Root       string
-	ItemsFile  string
-	OutfitsDir string
-	ExportsDir string
-	Current    string
+	Root           string
+	ItemsFile      string
+	OutfitsDir     string
+	ExportsDir     string
+	Current        string
+	AvatarConfig   string
+	AvatarCacheDir string
 }
 
 // ResolvePaths computes standard wardrobe directories and ensures they can be created.
@@ -37,10 +39,12 @@ func ResolvePaths() (*Paths, error) {
 		return nil, err
 	}
 	return &Paths{
-		Root:       root,
-		ItemsFile:  filepath.Join(root, "items.json"),
-		OutfitsDir: filepath.Join(root, "outfits"),
-		ExportsDir: filepath.Join(root, "exports"),
-		Current:    filepath.Join(root, "current.json"),
+		Root:           root,
+		ItemsFile:      filepath.Join(root, "items.json"),
+		OutfitsDir:     filepath.Join(root, "outfits"),
+		ExportsDir:     filepath.Join(root, "exports"),
+		Current:        filepath.Join(root, "current.json"),
+		AvatarConfig:   filepath.Join(root, "avatar.json"),
+		AvatarCacheDir: filepath.Join(root, "cache", "avatars"),
 	}, nil
 }

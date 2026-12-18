@@ -16,6 +16,7 @@ vet:
 
 install: build
 	mkdir -p $(PREFIX)
+	rm -f $(PREFIX)/$(BINARY)
 	cp bin/$(BINARY) $(PREFIX)/$(BINARY)
 
 clean:

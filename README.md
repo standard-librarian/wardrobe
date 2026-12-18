@@ -64,6 +64,8 @@ Out of the box, `wardrobe` ships with a curated starter catalog (36+ items acros
 - **Interactive Bubble Tea TUI** — Smooth keyboard-driven studio (`↑/↓` or `j/k` for slots, `←/→` or `h/l` for items, `p` presets, `r` randomize, `s` save preset, `e` export PNG).
 - **Scriptable, Unix-composable CLI** — Compose outfits via flags (`wardrobe wear`), inspect catalogs (`wardrobe list --json`), and print ONLY the exported sprite path on `wardrobe export <preset>` so `$(wardrobe export casual)` drops straight into shell pipelines.
 - **Zero-dependency PNG &amp; SVG renderer** — Renders crisp, anti-aliased sprites at any `--size` (default `256×256`) plus structured JSON manifests natively consumed by [`mapshot --avatar`](https://github.com/standard-librarian/mapshot).
+- **3D Reference Avatar Support & Per-Outfit Cache** — Link a reference 3D avatar (`--ref avatar.png` or `wardrobe avatar set-ref`) with deterministic per-outfit+reference SHA-256 caching. Supports **two 100% Google-ToS-compliant paths**: (1) subscription-safe `wardrobe avatar prompt` + `wardrobe avatar import` for Gemini/Antigravity UI users, and (2) official `GEMINI_API_KEY` generation (`generativelanguage.googleapis.com`).
+- **True-Aspect Half-Block TUI Preview** — Renders cached 3D avatar PNGs (and 2D sprite fallbacks) using 24-bit TrueColor Unicode half-blocks (`▀`) preserving exact 1:1 proportions without squashing.
 - **Static binary (zero CGO)** — Cross-compiled for macOS, Linux, and Windows via GoReleaser.
 
 ## Installation
@@ -134,7 +136,8 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 
 | Command | Alias | Description |
 | :--- | :--- | :--- |
-| `wardrobe` / `wardrobe tui` | `pick`, `studio` | Launch the interactive Bubble Tea outfit studio (default in a TTY) |
+| `wardrobe` / `wardrobe tui` | `pick`, `studio` | Launch the interactive Bubble Tea outfit studio (default in a TTY; supports `--ref`) |
+| `wardrobe avatar <cmd>` | — | Manage 3D reference avatar (`set-ref`, `status`, `prompt`, `import`, `generate`, `cache`) |
 | `wardrobe wear` | — | Compose an outfit from slot flags and optionally save a preset |
 | `wardrobe list` | `ls` | List catalog items (`--slot <slot>`) or saved presets (`--outfits`) |
 | `wardrobe add` | — | Add or update a custom item in the catalog |
@@ -151,8 +154,10 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 | `←` / `→` or `h` / `l` / `Space` / `Enter` | Cycle items in the selected slot |
 | `p` | Cycle through saved presets |
 | `r` | Randomize all slots |
+| `v` | Toggle between active outfit preview and configured 3D reference avatar |
+| `g` | Generate &amp; cache 3D avatar via official Gemini API (`GEMINI_API_KEY`) |
 | `s` | Save current outfit as a named preset |
-| `e` | Export current outfit sprite (`~/.config/wardrobe/exports/current.png`) |
+| `e` | Export current outfit sprite (uses cached 3D avatar if available) |
 | `q` / `Ctrl+C` | Save current outfit and quit |
 
 ### Key Flags
@@ -179,10 +184,42 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 **`wardrobe export [preset]`**
 - `--format` — `png` (default), `svg`, or `manifest`
 - `--size` — Sprite width &amp; height in pixels (default `256`)
+- `--ref <path>` — Reference 3D avatar image path (overrides saved default)
+- `--generate` — Generate &amp; cache 3D avatar via official Gemini API (`GEMINI_API_KEY`) if not cached
+- `--no-cache` — Bypass cached 3D avatar and force built-in 2D sprite renderer
 - `-o`, `--out` — Custom output path (defaults to `~/.config/wardrobe/exports/<preset>.<ext>`)
 - `--json` — Emit full JSON manifest to stdout (still renders sprite image)
 
 </details>
+
+## 3D Reference Avatars (Policy-Compliant)
+
+`wardrobe` supports two 100% Google-ToS-compliant workflows for generating and caching 3D Pixar-style avatars matching your reference character (it never reads, extracts, or proxies Google One, Gemini CLI, or Antigravity OAuth tokens):
+
+### 1. Subscription-Safe Prompt &amp; Import Cache (No API Key Needed)
+
+```bash
+# Link your 3D reference avatar once
+wardrobe avatar set-ref /path/to/avatar.png
+
+# Print the exact prompt + reference image path for any preset
+wardrobe avatar prompt casual
+
+# Generate the image in your Gemini / Antigravity subscription UI, then import into cache:
+wardrobe avatar import casual --file ~/Downloads/casual_3d.png
+
+# Both TUI and CLI export now automatically load & scale the cached 3D avatar!
+wardrobe
+wardrobe export casual
+```
+
+### 2. Official Gemini API (`GEMINI_API_KEY`)
+
+```bash
+export GEMINI_API_KEY="your-google-ai-studio-api-key"
+wardrobe avatar generate casual --ref /path/to/avatar.png
+wardrobe export casual
+```
 
 ## Configuration & Storage Layout
 
@@ -191,7 +228,10 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 ```text
 ~/.config/wardrobe/
 ├── items.json          # Built-in + custom clothing & accessory catalog
+├── avatar.json         # Optional default 3D reference image & model config (no secrets)
 ├── current.json        # Active outfit state
+├── cache/
+│   └── avatars/        # Cached 3D avatar PNGs + metadata keyed by outfit+ref SHA-256
 ├── outfits/
 │   ├── casual.json     # Saved named presets
 │   ├── runner.json
@@ -204,6 +244,9 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 | :--- | :--- |
 | `WARDROBE_CONFIG_DIR` | Override root config/catalog directory |
 | `XDG_CONFIG_HOME` | Standard XDG config base (`$XDG_CONFIG_HOME/wardrobe`) |
+| `WARDROBE_AVATAR_REF` | Override default reference 3D avatar image path |
+| `GEMINI_API_KEY` | Official Google AI Studio API key for `wardrobe avatar generate` |
+| `WARDROBE_GEMINI_MODEL` | Override official Gemini image model (default `gemini-2.5-flash-image`) |
 
 ## Development
 

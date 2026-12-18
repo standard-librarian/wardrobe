@@ -34,7 +34,7 @@ func Open() (*Store, error) {
 
 // EnsureInitialized creates directories and seeds starter items & presets if missing (or if force is true).
 func (s *Store) EnsureInitialized(force bool) error {
-	for _, dir := range []string{s.Paths.Root, s.Paths.OutfitsDir, s.Paths.ExportsDir} {
+	for _, dir := range []string{s.Paths.Root, s.Paths.OutfitsDir, s.Paths.ExportsDir, s.Paths.AvatarCacheDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return fmt.Errorf("create dir %s: %w", dir, err)
 		}
