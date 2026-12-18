@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 470" width="920" height="470" role="img" aria-label="Wardrobe Studio Bubble Tea interactive TUI preview">
+  <defs>
+    <linearGradient id="termBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#090F1D"/>
+    </linearGradient>
+    <style>
+      .mono { font: 500 13.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .monoB { font: 700 13.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .titlebar { font: 600 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94A3B8; }
+      .dim { font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #94A3B8; }
+    </style>
+  </defs>
+
+  <!-- Terminal Window Shell -->
+  <rect width="920" height="470" rx="14" fill="url(#termBg)" stroke="#334155" stroke-width="1.5"/>
+  <!-- macOS Titlebar -->
+  <path d="M 1 14 Q 1 1 14 1 L 906 1 Q 919 1 919 14 L 919 38 L 1 38 Z" fill="#162033"/>
+  <line x1="1" y1="38" x2="919" y2="38" stroke="#1E293B" stroke-width="1"/>
+  <circle cx="24" cy="20" r="6" fill="#EF4444"/>
+  <circle cx="44" cy="20" r="6" fill="#F59E0B"/>
+  <circle cx="64" cy="20" r="6" fill="#10B981"/>
+  <text x="460" y="24" text-anchor="middle" class="titlebar">wardrobe — Bubble Tea Studio</text>
+
+  <!-- Left Pane: WARDROBE STUDIO -->
+  <rect x="28" y="60" width="494" height="320" rx="10" fill="#0B1222" stroke="#334155" stroke-width="1.4"/>
+  <text x="52" y="92" class="monoB" fill="#38BDF8">WARDROBE STUDIO</text>
+
+  <!-- Slot rows -->
+  <g transform="translate(46, 114)">
+    <!-- BASE -->
+    <text x="12" y="18" class="mono" fill="#E2E8F0">BASE</text>
+    <rect x="122" y="5" width="18" height="14" rx="2" fill="#D9A47A"/>
+    <text x="150" y="18" class="mono" fill="#E2E8F0">Warm Olive</text>
+
+    <!-- HAIR -->
+    <text x="12" y="50" class="mono" fill="#E2E8F0">HAIR</text>
+    <rect x="122" y="37" width="18" height="14" rx="2" fill="#1F2937" stroke="#475569"/>
+    <text x="150" y="50" class="mono" fill="#E2E8F0">Short Dark</text>
+
+    <!-- TOP (Selected Row) -->
+    <rect x="0" y="64" width="458" height="30" rx="5" fill="#38BDF8"/>
+    <text x="8" y="84" class="monoB" fill="#0F172A">▸ TOP</text>
+    <rect x="122" y="72" width="18" height="14" rx="2" fill="#1E3A5F" stroke="#0F172A"/>
+    <text x="150" y="84" class="monoB" fill="#0F172A">Navy Hoodie</text>
+    <text x="438" y="84" class="monoB" fill="#0F172A">◂</text>
+
+    <!-- BOTTOM -->
+    <text x="12" y="116" class="mono" fill="#E2E8F0">BOTTOM</text>
+    <rect x="122" y="103" width="18" height="14" rx="2" fill="#1E3A8A"/>
+    <text x="150" y="116" class="mono" fill="#E2E8F0">Indigo Jeans</text>
+
+    <!-- SHOES -->
+    <text x="12" y="148" class="mono" fill="#E2E8F0">SHOES</text>
+    <rect x="122" y="135" width="18" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="150" y="148" class="mono" fill="#E2E8F0">White Sneakers</text>
+
+    <!-- ACCESSORY -->
+    <text x="12" y="180" class="mono" fill="#E2E8F0">ACCESSORY</text>
+    <rect x="122" y="167" width="18" height="14" rx="2" fill="#0F172A" stroke="#38BDF8"/>
+    <text x="150" y="180" class="mono" fill="#E2E8F0">Dark Sunglasses</text>
+
+    <!-- BACKGROUND -->
+    <text x="12" y="212" class="mono" fill="#E2E8F0">BACKGROUND</text>
+    <rect x="122" y="199" width="18" height="14" rx="2" fill="#0EA5E9"/>
+    <text x="150" y="212" class="mono" fill="#E2E8F0">Ocean Gradient</text>
+  </g>
+
+  <!-- Right Pane: AVATAR PREVIEW -->
+  <rect x="542" y="60" width="350" height="320" rx="10" fill="#0B1222" stroke="#334155" stroke-width="1.4"/>
+  <text x="568" y="92" class="monoB" fill="#38BDF8">AVATAR PREVIEW</text>
+
+  <!-- Crisp terminal-block avatar art -->
+  <g transform="translate(612, 118)">
+    <!-- Background halo -->
+    <rect x="10" y="4" width="190" height="164" rx="14" fill="#0EA5E9" fill-opacity="0.14" stroke="#0EA5E9" stroke-opacity="0.35"/>
+    <!-- Hair -->
+    <rect x="70" y="20" width="70" height="16" rx="4" fill="#1F2937"/>
+    <!-- Face + Sunglasses -->
+    <rect x="74" y="36" width="62" height="36" rx="4" fill="#D9A47A"/>
+    <rect x="78" y="43" width="22" height="11" rx="2" fill="#0F172A" stroke="#38BDF8" stroke-width="1"/>
+    <rect x="110" y="43" width="22" height="11" rx="2" fill="#0F172A" stroke="#38BDF8" stroke-width="1"/>
+    <line x1="100" y1="48" x2="110" y2="48" stroke="#0F172A" stroke-width="2"/>
+    <!-- Navy Hoodie -->
+    <rect x="52" y="76" width="106" height="44" rx="6" fill="#1E3A5F"/>
+    <line x1="94" y1="76" x2="94" y2="108" stroke="#38BDF8" stroke-width="2"/>
+    <line x1="116" y1="76" x2="116" y2="108" stroke="#38BDF8" stroke-width="2"/>
+    <!-- Indigo Jeans -->
+    <rect x="68" y="120" width="32" height="28" rx="3" fill="#1E3A8A"/>
+    <rect x="110" y="120" width="32" height="28" rx="3" fill="#1E3A8A"/>
+    <!-- White Sneakers -->
+    <rect x="62" y="148" width="38" height="11" rx="4" fill="#F8FAFC"/>
+    <rect x="110" y="148" width="38" height="11" rx="4" fill="#F8FAFC"/>
+  </g>
+
+  <text x="568" y="324" class="dim">Acc:  Dark Sunglasses</text>
+  <text x="568" y="346" class="dim">BG:   Ocean Gradient</text>
+
+  <!-- Status & Keybinding Footer -->
+  <text x="32" y="414" class="monoB" fill="#34D399">● top -> Navy Hoodie  (Exported sprite -> ~/.config/wardrobe/exports/casual.png)</text>
+  <text x="32" y="442" class="dim">  ↑/↓ slot  •  ←/→ item  •  p preset  •  r random  •  s save  •  e export  •  q quit</text>
+</svg>
