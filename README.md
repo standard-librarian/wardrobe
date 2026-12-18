@@ -5,7 +5,7 @@
 <h1 align="center">wardrobe</h1>
 
 <p align="center">
-  <strong>Interactive Bubble Tea TUI &amp; Unix-composable Go CLI for styling avatar outfits, managing clothing libraries, saving presets, and exporting crisp PNG/SVG sprites &amp; JSON manifests.</strong>
+  <strong>Interactive Bubble Tea TUI &amp; Unix-composable Go CLI for styling avatar outfits, previewing 3D reference avatars in TrueColor, saving presets, and exporting crisp PNG/SVG sprites &amp; JSON manifests.</strong>
 </p>
 
 <p align="center">
@@ -15,6 +15,15 @@
   <a href="https://github.com/standard-librarian/wardrobe/releases"><img src="https://img.shields.io/github/v/release/standard-librarian/wardrobe?include_prereleases&color=10B981" alt="Release" /></a>
   <img src="https://img.shields.io/badge/TUI-Bubble%20Tea-EC4899" alt="Built with Bubble Tea" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-F59E0B.svg" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#3d-reference-avatars">3D Avatars</a> •
+  <a href="#cli-reference">CLI Reference</a> •
+  <a href="#configuration--storage-layout">Configuration</a>
 </p>
 
 <p align="center">
@@ -163,7 +172,7 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 ### Key Flags
 
 <details>
-<summary><strong><code>wear</code>, <code>add</code>, and <code>export</code> flags</strong></summary>
+<summary><strong><code>wear</code>, <code>add</code>, <code>export</code>, and <code>avatar</code> flags</strong></summary>
 
 **`wardrobe wear`**
 - `--from <preset>` — Start from an existing preset instead of `current`
@@ -190,13 +199,26 @@ geotrack export | mapshot render --style osm --avatar $(wardrobe export casual) 
 - `-o`, `--out` — Custom output path (defaults to `~/.config/wardrobe/exports/<preset>.<ext>`)
 - `--json` — Emit full JSON manifest to stdout (still renders sprite image)
 
+**`wardrobe avatar <subcommand>`**
+- `set-ref <path>` — Set default reference 3D avatar PNG/JPEG (`--clear` to unset)
+- `status [preset]` — Show reference image, deterministic cache key, and cache hit/miss state
+- `prompt [preset]` — Print the exact outfit prompt and reference image path
+- `import [preset] --file <path>` — Import a generated 3D avatar PNG/JPEG into the outfit cache
+- `generate [preset]` — Generate &amp; cache 3D avatar via official Gemini API (`--ref <path>`, requires `GEMINI_API_KEY`)
+- `cache` — List cached 3D avatars (`--clear` to remove all cached avatars)
+
 </details>
 
-## 3D Reference Avatars (Policy-Compliant)
+## 3D Reference Avatars
 
-`wardrobe` supports two 100% Google-ToS-compliant workflows for generating and caching 3D Pixar-style avatars matching your reference character (it never reads, extracts, or proxies Google One, Gemini CLI, or Antigravity OAuth tokens):
+Link a reference 3D character once and `wardrobe` caches per-outfit renders deterministically by `SHA-256(outfit + reference)`. Both workflows are 100% Google-ToS-compliant (no OAuth token reading, extraction, or proxying):
 
-### 1. Subscription-Safe Prompt &amp; Import Cache (No API Key Needed)
+| Workflow | Best For | Key Command |
+| :--- | :--- | :--- |
+| **Prompt &amp; Import** | Gemini / Antigravity subscribers (no API key needed) | `wardrobe avatar prompt` → `wardrobe avatar import` |
+| **Official Gemini API** | Automated CLI / TUI (`g` key) generation | `wardrobe avatar generate` (`GEMINI_API_KEY`) |
+
+### 1. Subscription-Safe Prompt &amp; Import (No API Key Needed)
 
 ```bash
 # Link your 3D reference avatar once
@@ -205,10 +227,10 @@ wardrobe avatar set-ref /path/to/avatar.png
 # Print the exact prompt + reference image path for any preset
 wardrobe avatar prompt casual
 
-# Generate the image in your Gemini / Antigravity subscription UI, then import into cache:
+# Generate the image in your Gemini / Antigravity UI, then import into cache:
 wardrobe avatar import casual --file ~/Downloads/casual_3d.png
 
-# Both TUI and CLI export now automatically load & scale the cached 3D avatar!
+# Both TUI (TrueColor half-blocks) and CLI export now automatically use the cached 3D avatar!
 wardrobe
 wardrobe export casual
 ```
@@ -219,6 +241,14 @@ wardrobe export casual
 export GEMINI_API_KEY="your-google-ai-studio-api-key"
 wardrobe avatar generate casual --ref /path/to/avatar.png
 wardrobe export casual
+```
+
+### Inspecting &amp; Clearing the Cache
+
+```bash
+wardrobe avatar status casual   # check reference path, cache key, and hit/miss
+wardrobe avatar cache           # list all cached 3D outfit renders
+wardrobe avatar cache --clear   # clear cached renders
 ```
 
 ## Configuration & Storage Layout
